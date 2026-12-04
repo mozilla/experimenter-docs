@@ -18,11 +18,11 @@ Assuming you have been vouched for by a Nimbus administrator + a Product Owner (
 
 ### Basic Access
 
-- Read through [rules and responsibilities for L3 users](https://docs.google.com/document/d/1r8oI_Hxe5JQcOejqZcSziX1Aso20AFGBToTFu3BE5j8/edit#heading=h.6v62tolv8dnv). Please note that you will have access to making changes in production for all experiments, and you should decline if you don't feel sufficiently qualified to review an experiment
-- Watch the half hour [reviewer training video](https://mozilla.hosted.panopto.com/Panopto/Pages/Viewer.aspx?id=b2608de6-defe-44e4-9517-af5d0035268c).  The [training slides are here](https://docs.google.com/presentation/d/11jGYVCRhzqG5R4aemcNtfQ3umzsQAcZrGiFp5a9T7us/edit#slide=id.g144dc03564c_0_7) for reference and links.
-- Follow the steps [setup VPN](https://mozilla-hub.atlassian.net/wiki/spaces/SD/pages/26741194/VPN)
-- [Add yourself to the list of reviewers](https://github.com/mozilla/remote-settings-permissions/blob/0122998ba8/kinto.prod.yaml#L8014-L8065) of the Nimbus collections on Remote Settings ([example PR](https://github.com/mozilla/remote-settings-permissions/pull/860/)).
-- Note: on your first review(s) - please ask in #ask-experimenter for a shadow. It's very easy to partner with you sharing a screen to make sure you don't have any questions or uncertainties.
+1. Read through [rules and responsibilities for L3 users](https://docs.google.com/document/d/1r8oI_Hxe5JQcOejqZcSziX1Aso20AFGBToTFu3BE5j8/edit#heading=h.6v62tolv8dnv). Please note that you will have access to making changes in production for all experiments, and you should decline if you don't feel sufficiently qualified to review an experiment
+2. Watch the half hour [reviewer training video](https://mozilla.hosted.panopto.com/Panopto/Pages/Viewer.aspx?id=b2608de6-defe-44e4-9517-af5d0035268c).  The [training slides are here](https://docs.google.com/presentation/d/11jGYVCRhzqG5R4aemcNtfQ3umzsQAcZrGiFp5a9T7us/edit#slide=id.g144dc03564c_0_7) for reference and links.
+3. Follow the steps [setup VPN](https://mozilla-hub.atlassian.net/wiki/spaces/SD/pages/26741194/VPN)
+4. [Add yourself to the list of reviewers](https://github.com/mozilla/remote-settings-permissions/blob/0122998ba8/kinto.prod.yaml#L8014-L8065) of the Nimbus collections on Remote Settings ([example PR](https://github.com/mozilla/remote-settings-permissions/pull/860/)).
+5. Note: on your first review(s) - please ask in #ask-experimenter for a shadow. It's very easy to partner with you sharing a screen to make sure you don't have any questions or uncertainties.
 
 ### Testing Review Workflow on Staging
 
