@@ -1,24 +1,30 @@
 ---
-id: desktop-pref-experiments
+id: pref-experiments
 title: Pref Experiments
-slug: /platform-guides/desktop/pref-experiments
+slug: /platform-guides/pref-experiments
 ---
 
-How Nimbus supports preference-setting experiments on Desktop Firefox 107+.
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
 
-As of Firefox 107, Nimbus supports experiments that set preferences on Desktop.
-Unlike Normandy, Nimbus cannot set arbitrary preferences; instead, the
-preferences that may be set are determined by the feature manifest.
+Nimbus supports controlling preferences inside Gecko on both Firefox for Desktop
+and Firefox for Android. Unlike Normandy, Nimbus cannot set arbitrary
+preferences; instead, preferences must be declared in the feature manifest
+([Desktop][desktop-feature-manifest], [Android][sdk-feature-manifest]).
 
-Each variable in a Nimbus feature can set a single pref of any type.
+:::info
+This document is about experimentation and feature delivery that uses Gecko
+prefs.
 
-NB: Support for JSON variables was added in Firefox 126. The value of the pref
-will be `JSON.stringify(value)`.
+If you are responding to an **incident** and need to roll out an arbitrary pref
+change, you are likely looking for the [**Incident Response**][incident-response]
+documentation.
+:::
 
 ::::caution Danger, Will Robinson!
-Prefs are complicated and it is easy to shoot yourself in the foot when using them if
-you're not cautious. The Nimbus team has prepared some guidance about using
-prefs in your feature:
+Prefs are complicated and it is easy to shoot yourself in the foot if you're not
+cautious. The Nimbus team has prepared some guidance about using prefs in your
+feature:
 
 If you do not actually *need* to use a pref in your feature, we recommend that
 you do not use one and instead read directly from the Nimbus API (via
@@ -68,9 +74,11 @@ each with its trade-offs:
 
   This branch <em>is</em> persisted to disk and loaded early during startup,
   before Nimbus is initialized. Additionally, if a pref has a value on both the
-  default and user branches the user branch value will take precedence (e.g.,
-  <code>Services.prefs.getBoolPref("foo.bar.baz")</code> will attempt to read
-  from the user branch first).
+  default and user branches the user branch value will take precedence (e.g., <code>Services.prefs.getBoolPref("foo.bar.baz")</code> will attempt to read from the user branch first).
+
+  Note: <strong>Settings prefs on the user branch is currently only supported on
+  Firefox Desktop.</strong> See <a href="https://bugzil.la/2066277">bug
+  2066277</a> for details.
  </dd>
 </dl>
 
@@ -108,6 +116,14 @@ every branch of your experiment**. This protects your experiment from being
 impacted by user pref changes across all branches.
 
 For example, let's consider the following feature:
+<Tabs
+  defaultValue="desktop"
+  groupId="platform"
+  values={[
+    { label: "Desktop", value: "desktop" },
+    { label: "Android", value: "android" },
+  ]}>
+  <TabItem value="desktop">
 
 ```yaml
 feature:
@@ -115,17 +131,40 @@ feature:
     enabled:
       type: boolean
       setPref:
-        # Defaults to false
         pref: myFeature.enabled
         branch: user
-    
+
     optionalFeatureEnabled:
       type: boolean
       setPref:
-        # Defaults to false
         pref: myFeature.optional.enabled
         branch: user
 ```
+  </TabItem>
+  <TabItem value="android">
+
+```yaml
+feature:
+  variables:
+    enabled:
+      type: Option<Boolean>
+      gecko-pref:
+        pref: myFeature.enabled
+        branch: user
+
+    optionalFeatureEnabled:
+      type: Option<Boolean>
+      gecko-pref:
+        pref: myFeature.optional.enabled
+        branch: user
+```
+
+  </TabItem>
+</Tabs>
+
+Let's assume that both `myFeature.enabled` and `myFeature.optional.enabled` are
+both bool prefs with a default branch value of `false`.
+
 If we have an experiment with three branches:
 
 1. **Control**
@@ -204,15 +243,25 @@ first enrollment, with some caveats:
 
 ## Unenrollment from Pref Experiments
 
-Normally Nimbus will only unenroll from experiments and rollouts when we check
-for new recipes (periodically or after startup). During that check, Nimbus will
-unenroll if:
+Normally Nimbus will only unenroll from experiments and rollouts during an
+update: on Desktop updates occur once at startup and every 6 hours thereafter;
+on Android, updates only occur at startup. During an update, Nimbus will
+unenroll if any of the following conditions are met:
 
-* the experiment or rollout is no longer present on Remote Settings (reported as
-  `recipe-not-seen` in telemetry);
-* the experiment or rollout has a targeting expression that is no longer true
-  (reported as `targeting-mismatch`);
-* the rollout no longer matches bucketing (reported `bucketing`).
+* The experiment or rollout is no longer present on Remote Settings.
+
+  **Desktop**: reported as `recipe-not-seen`.<br />
+  **Android**: reported as `WasEnrolled`.
+
+* The experiment or rollout has a targeting expression that is no longer true.
+
+  **Desktop**: reported as `targeting-mismatch`.<br />
+  **Android**: reported as `targeting`.
+
+* The rollout no longer matches bucketing.
+
+  **Desktop**: reported as `bucketing`.<br />
+  **Android**: reported as `bucketing`.
 
 :::caution Including prefs in targeting expressions
 If your experiment or rollout includes preference checks in its targeting
@@ -232,14 +281,14 @@ Pref Experiments can unenroll for additional reasons:
 * the experiment or rollout sets a pref and that pref changes (either by a user
   making a change in `about:config` or client code using the pref API);
 * the feature manifest changed sufficiently; or
-* Nimbus enrolled in an [Incident Response Pref Flip][prefFlips] that set the
+* Nimbus enrolled in an [Incident Response Pref Flip][incident-response] that set the
   same pref.
 
 ### Unexpected Preference Changes
 
 If a user is enrolled in an experiment or rollout that sets a pref and that pref
 changes, the user will be unenrolled from the experiment (or rollout). This
-includes both changes made by the user and changes in code. Experiment runners
+includes both changes made by the user and changes in code. Feature owners
 should be careful to ensure there is no code in tree that will modify prefs they
 are experimenting on, otherwise their populations may get spuriously unenrolled.
 
@@ -247,25 +296,25 @@ The new value of the preference will be persisted.
 
 ### Manifest Changes
 
-Some changes to the feature manifest may result in unenrollment from an active
-experiment:
+Changes to the feature manifest will result in unenrollment from an active
+pref-setting experiment in the following conditions:
 
-* The feature being removed.
-* A variable that is currently setting a pref is removed.
-* A variable that is currently setting a pref either changes the pref it is
-  setting or no longer sets a pref (i.e., its `setPref` value changes or is
-  removed).
+* The feature is removed from the manifest.
+* A pref-setting variable from the experiment is removed from the manifest.
+* A pref-setting variable from the experiment no longer lists a pref in the
+  manifest.
+* A pref-setting variable from the experiment lists a different pref in the
+  manifest compared to when the experiment enrolled.
 
-It should be noted that unenrollment for these reasons will only occur when the
-user is enrolled in a pref-setting experiment. If a feature specifies both
-pref-setting and non-pref setting variables, then changes to the manifest will
-not result in unenrollment if the active experiment does not have any values for
-pref-setting variables.
+The above conditions only apply when the experiment uses pref-setting variables.
+If an experiment uses features that contain pref-setting variables but does not
+list them in the feature configurations then clients will stay enrolled
+regardless of pref annotation changes to the feature in the manifest.
 
 ### Conflicts with Incident Response Pref Flips
 
 If a user is enrolled in a setPref experiment/rollout and then enrolls in an
-[incident response pref flip][prefFlips], they will be unenrolled from the
+[incident response pref flip][incident-response], they will be unenrolled from the
 setPref experiment/rollout. This will result in an unenrollment event
 ([glean][glean-telemetry], [legacy][legacy-telemetry]) being submitted with the
 following data:
@@ -294,6 +343,8 @@ following data:
 
 ## Restrictions with Fallback Prefs
 
+*This section only applies to Firefox for Desktop*
+
 Variables may not specify both a `fallbackPref` and a `setPref`.
 
 Fallback prefs and set prefs are mutually exclusive. That is, If any variable in
@@ -302,11 +353,24 @@ variable as a set pref and vice versa.
 
 These restrictions are enforced at build time.
 
-## Example Feature
+
+## Declaring a Feature
+
+To control a pref via Nimbus, you add the `setPref` (Desktop) or `gecko-pref`
+(Android) annotations to your feature variables:
+
+<Tabs
+  defaultValue="desktop"
+  groupId="platform"
+  values={[
+    { label: "Desktop", value: "desktop" },
+    { label: "Android", value: "android" },
+  ]}>
+  <TabItem value="desktop">
 
 ```yaml
 my-feature:
-  description: A description of my feature
+  description: A description of my feature.
   owner: whoami@mozilla.com
   hasExposure: false
   variables:
@@ -328,9 +392,133 @@ my-feature:
       setPref:
         branch: default
         pref: my_feature.count
+  ```
+
+  </TabItem>
+  <TabItem value="android">
+
+```yaml
+my-feature:
+  description: A description of my feature.
+  contacts: [whoami@mozilla.com]
+  variables:
+    enabled:
+      description: A variable setting a boolean pref to enable a feature.
+      type: Option<Boolean>
+      gecko-pref:
+        branch: user
+        pref: my_feature.enabled
+    name:
+      description: A variable setting a string pref to determine some name.
+      type: Option<String>
+      setPref:
+        branch: user
+        pref: my_feature.name
+    count:
+      description: A variable setting an integer pref to determine some count.
+      type: Option<Int>
+      setPref:
+        branch: default
+        pref: my_feature.count
 ```
 
 
-[prefFlips]: /platform-guides/desktop/incident-response
+  </TabItem>
+</Tabs>
+
+::::info Pref Registration
+Nimbus does not support unlisted prefs (i.e., prefs that do not have a default
+branch value) on Firefox for Android. All prefs associated with FML features
+**must** be registered via one of:
+
+- [StaticPrefList.yaml][StaticPrefList.yaml],
+- [firefox.js][firefox.js], or
+- [geckoview-prefs.js][geckoview-prefs.js].
+
+Firefox Desktop does not have this limitation.
+::::
+
+<h2>Supported Versions</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Browser</th>
+      <th>Minimum Supported Version</th>
+      <th>Notes</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Firefox Desktop</td>
+      <td>107</td>
+      <td></td>
+      </tr>
+    <tr>
+      <td>Firefox for Android (Fenix)</td>
+      <td>152</td>
+      <td>User branch prefs are not currently supported. See <a href="https://bugzil.la/2066277">bug 2066277</a>.</td>
+    </tr>
+    <tr>
+      <td>Firefox for iOS</td>
+      <td>N/A</td>
+      <td>Firefox for iOS does not use Gecko.</td>
+    </tr>
+  </tbody>
+</table>
+
+
+## Data types
+
+Nimbus supports the following data types when dealing with preferences:
+
+<table>
+  <thead>
+    <tr>
+      <th>Desktop Feature Manifest Type</th>
+      <th>Android FML Type</th>
+      <th>Corresponding Pref Type</th>
+      <th>Notes</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>boolean</code></td>
+      <td><code>Option&lt;Boolean&gt;</code></td>
+      <td><code>PREF_BOOL</code> (<code>Services.prefs.getBoolPref()</code>)</td>
+      <td />
+    </tr>
+    <tr>
+      <td><code>int</code></td>
+      <td><code>Option&lt;Int&gt;</code></td>
+      <td><code>PREF_INT</code> (<code>Services.prefs.getIntPref()</code>)</td>
+      <td />
+    </tr>
+    <tr>
+      <td><code>string</code></td>
+      <td><code>Option&lt;String&gt;</code></td>
+      <td><code>PREF_STRING</code> (<code>Services.prefs.getStringPref()</code>)</td>
+      <td />
+    </tr>
+    <tr>
+      <td><code>json</code></td>
+      <td><em>unsupported</em></td>
+      <td><code>PREF_STRING</code> (<code>Services.prefs.getStringPref()</code>)</td>
+      <td>
+        Firefox for Desktop will convert JSON to string via <code>JSON.stringify()</code>.<br />
+        Firefox for Android does not support storing custom FML types in prefs.
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+All variables annotated with `gecko-pref` in FML manifests **must** be an be
+`Option<T>` and must not have a default (i.e., the default is `null`).
+
+[StaticPrefList.yaml]: https://searchfox.org/firefox-main/source/modules/libpref/init/StaticPrefList.yaml
+[firefox.js]: https://searchfox.org/firefox-main/source/browser/app/profile/firefox.js
+[geckoview-prefs.js]: https://searchfox.org/firefox-main/source/mobile/android/app/geckoview-prefs.js
+[desktop-feature-manifest]: /platform-guides/desktop/feature-manifest
+[sdk-feature-manifest]: /technical-reference/fml/fml-spec
+[incident-response]: /platform-guides/desktop/incident-response
 [glean-telemetry]: https://dictionary.telemetry.mozilla.org/apps/firefox_desktop/metrics/nimbus_events_unenrollment
 [legacy-telemetry]: https://probes.telemetry.mozilla.org/?search=unenroll&view=detail&probeId=event%2Fnormandy.unenroll%23unenroll

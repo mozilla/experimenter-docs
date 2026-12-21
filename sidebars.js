@@ -93,7 +93,6 @@ module.exports = {
           items: [
             "platform-guides/desktop/desktop-feature-manifest",
             "platform-guides/desktop/desktop-feature-api",
-            "platform-guides/desktop/desktop-pref-experiments",
             "platform-guides/desktop/onboarding-feature-desktop",
             "platform-guides/desktop/desktop-migration-guide",
             "platform-guides/desktop/preview",
@@ -177,6 +176,11 @@ module.exports = {
           type: "doc",
           label: "Nimbus DevTools (Desktop)",
           id: "resources/nimbus-devtools-guide"
+        },
+        {
+          type: "doc",
+          label: "Pref Experiments",
+          id: "platform-guides/pref-experiments",
         }
       ]
     },
