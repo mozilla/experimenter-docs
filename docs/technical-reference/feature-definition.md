@@ -36,3 +36,147 @@ Common questions QA will ask:
 - Are there any exposed user preferences in about:preferences?
 - If the feature has an exposure event, when does it trigger?
 - Does the feature have specific telemetry events and which pipeline (Legacy or Glean)?
+
+
+## Designing a "Good Feature"
+
+Here are some guidelines for designing a good feature. These are not strict
+rules, but should be considered rules of thumb.
+
+1. Avoid repetition
+
+  Avoid cases where a feature contains multiple variables that must be
+  internally consistent or updated in lockstep.
+
+  If you cannot avoid this, you can use platform-specific features to enforce
+  constraints:
+
+    - **Desktop**: [JSON schema][desktop-schema-validation]
+    - **Android**: [FML `StringAlias`][fml-string-alias]
+
+1. Favour enums over mutually exclusive booleans
+
+  If you have mutually-exclusive states, consider representing those states with
+  a single enum rather than a number of booleans. Compare:
+
+  ```yaml
+  variables:
+    isFooKind:
+      type: bool
+    isBarKind:
+      type: bool
+    isBazKind:
+      type: bool
+  ```
+
+  with:
+
+  ```yaml
+  variables:
+    kind:
+      type: string
+      enum: [none, foo, bar, baz]
+  ```
+
+  The latter is simpler and makes it impossible to represent invalid states.
+
+1. Avoid stringly-typed data where possible
+
+  If you know all the possible values a variable can take use an enum to
+  enforce correctness.
+
+1. Declare resusable custom data types
+
+  If you have subsets of feature configuration that share shape (i.e., multiple
+  variables in common that have the same types), you should refactor your
+  feature to take advantage of data types:
+
+    - **Desktop**: [JSON schema][desktop-schema-validation], e.g.:
+
+    ```json
+    {
+      "type": "object",
+      "properties": {
+        "a": { "type": { "$ref": "#/$defs/Foo" } },
+        "b": { "type": { "$ref": "#/$defs/Foo" } },
+        "c": { "type": { "$ref": "#/$defs/Foo" } }
+      },
+      "$defs": {
+        "Foo": {
+          "type": "object",
+          "properties": { /* ... */ }
+        }
+      }
+    }
+    ```
+
+    - **Android**: [Object types][fml-object-types], e.g.:
+
+    ```yaml
+    features:
+      myFeature:
+        variables:
+          a:
+            type: Foo
+            b:
+              type: Foo
+            c:
+              type: Foo
+
+      objects:
+        Foo:
+        fields:
+          # ...
+    ```
+
+1. Use discriminated unions / sum types (*Firefox Desktop only*)
+
+  If your data contains sets of mutually exclusive fields, you can approximate a
+  discriminated union via [JSON schema][desktop-schema-validation], e.g.:
+
+  ```json
+  {
+    "type": "object",
+    "oneOf": [
+      {
+        "properties": {
+          "type": {
+            "const": "foo"
+          },
+          "value": { "$ref": "$defs/Foo" }
+        },
+        "properties": {
+          "type": {
+            "const": "bar"
+          },
+          "value": { "$ref": "$defs/Bar" }
+        },
+        "properties": {
+          "type": {
+            "const": "baz"
+          },
+          "value": { "$ref": "$defs/Baz" }
+        }
+      }
+    ],
+    "required": ["type"],
+    "$defs": {
+      "Foo": {
+        "type": "object",
+        "properties": { /* ... */ }
+      },
+      "Bar": {
+        "type": "object",
+        "properties": { /* ... */ }
+      },
+      "Baz": {
+        "type": "object",
+        "properties": { /* ... */ }
+      },
+    }
+  }
+  ```
+
+[desktop-schema-validation]: /platform-guides/desktop/feature-manifest#schema-validation
+[fml-string-alias]: /technical-references/fml/fml-string-alias
+[fml-object-types]: /technical-reference/fml/fml-spec#object-types
