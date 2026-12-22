@@ -155,7 +155,6 @@ module.exports = {
             "technical-reference/fml/fml-lint",
             "technical-reference/fml/coenrolling-features",
             "technical-reference/fml/feature-metadata",
-            "technical-reference/fml/using-prefs",
             "technical-reference/fml/growable-collections",
             "technical-reference/fml/fm-unimplemented-spec",
             "advanced/feature-variables",
