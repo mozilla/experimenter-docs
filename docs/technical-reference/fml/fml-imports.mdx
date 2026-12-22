@@ -224,6 +224,31 @@ import:
 
 The `value` used by the imported code will come from the importing code.
 
+:::tip When should I use include vs import?
+
+You should use `include` when:
+
+- You are breaking a feature manifest across multiple files in a single app
+
+**Example**: Fenix defines its [onboarding][eg-fenix-include-onboarding] feature from a separate manifest.
+
+- You are defining a library of FML Objects and Enums and are going to use them in multiple application manifests.
+
+You should use `import` when:
+
+- You want to use features from another library or application (e.g., using
+ features defined in GeckoView or android-components in Fenix).
+
+ **Example**: Fenix imports [pdfjs][eg-fenix-pdfjs-import] from the geckoview application manifest.
+
+- You want to specify default values for Map-valued variables across multiple files. 
+
+  **Example:** Fenix messaging defaults are spread across multiple files:
+
+   - [messaging-evergreen-messages.fml.yaml][eg-fenix-messaging-evergreen]
+   - [messaging-fenix.fml.yaml][eg-fenix-messaging]
+:::
+
 ## Implementation notes
 
 ### Illustrative sketch
@@ -370,3 +395,8 @@ So when `ComponentNimbus.features.messaging.value()` is called, even from within
 </Tabs>
 
 -->
+
+[eg-fenix-include-onboarding]: https://searchfox.org/firefox-main/rev/b939e73496e2026018d430e0a2f0a06819ab25b7/mobile/android/fenix/app/nimbus.fml.yaml#14
+[eg-fenix-pdfjs-import]: https://searchfox.org/firefox-main/rev/b939e73496e2026018d430e0a2f0a06819ab25b7/mobile/android/fenix/app/nimbus.fml.yaml#14
+[eg-fenix-messaging]: https://searchfox.org/firefox-main/rev/b939e73496e2026018d430e0a2f0a06819ab25b7/mobile/android/fenix/app/messaging-fenix.fml.yaml#8
+[eg-fenix-messaging-evergreen]: https://searchfox.org/firefox-main/rev/b939e73496e2026018d430e0a2f0a06819ab25b7/mobile/android/fenix/app/messaging-evergreen-messages.fml.yaml
